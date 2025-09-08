@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Fitness Tracker — Monthly View</title>
+<style>
+  body { font-family: 'Segoe UI', sans-serif; background: linear-gradient(135deg, #0f2027, #203a43, #2c5364); color: #fff; margin: 0; }
+  h1 { text-align: center; margin: 20px 0; font-size: 28px; letter-spacing: 1px; }
+  .controls { width: 95%; margin: 10px auto; display: flex; justify-content: center; gap: 10px; }
+  .summary { width: 95%; margin: 10px auto; background: rgba(255,255,255,0.08); padding: 10px; border-radius: 6px; display: flex; justify-content: space-around; font-size: 14px; }
+  table { width: 95%; margin: auto; border-collapse: collapse; background: rgba(255,255,255,0.05); }
+  th, td { border: 1px solid rgba(255,255,255,0.15); padding: 8px; text-align: center; font-size: 14px; }
+  th { background: rgba(255,255,255,0.1); }
+  input, select, textarea { width: 100%; padding: 4px; border-radius: 4px; border: none; background: rgba(255,255,255,0.1); color: #fff; font-size: 13px; }
+  textarea { resize: vertical; min-height: 40px; }
+  .save-btn { background: linear-gradient(135deg, #00c853, #b2ff59); color: #000; font-weight: bold; padding: 6px 10px; border: none; border-radius: 4px; cursor: pointer; }
+</style>
+</head>
+<body>
+<h1>📅 Monthly Fitness Tracker</h1>
+<div class="controls">
+  <label style="color:#fff;">Month: <input type="number" id="monthSelect" min="1" max="12"></label>
+  <label style="color:#fff;">Year: <input type="number" id="yearSelect" min="2000" max="2100"></label>
+  <button onclick="changeMonthYear()">Go</button>
+</div>
+<div class="summary">
+  <div>Total Water: <span id="totalWater">0</span> L</div>
+  <div>Total Running: <span id="totalRunning">0</span> km</div>
+  <div>Total Pull-ups: <span id="totalPullUps">0</span></div>
+  <div>Avg Screen Time: <span id="avgScreen">0</span> hrs</div>
+</div>
+<table>
+  <thead>
+    <tr>
+      <th>Date</th>
+      <th>Wake-up Time</th>
+      <th>Water (L)</th>
+      <th>Running (km)</th>
+      <th>Pull-ups</th>
+      <th>Gym (min)</th>
+      <th>Yoga (min)</th>
+      <th>Screen Time (hrs)</th>
+      <th>Cold Shower</th>
+      <th>Notes</th>
+      <th>Save</th>
+    </tr>
+  </thead>
+  <tbody id="trackerBody"></tbody>
+</table>
+<script>
+const LS_KEY = 'monthlyFitnessTracker';
+let data = JSON.parse(localStorage.getItem(LS_KEY) || '{}');
+const tbody = document.getElementById('trackerBody');
+let currentYear = new Date().getFullYear();
+let currentMonth = new Date().getMonth();
+
+document.getElementById('monthSelect').value = currentMonth + 1;
+document.getElementById('yearSelect').value = currentYear;
+
+function getDaysInMonth(year, month){
+  return new Date(year, month + 1, 0).getDate();
+}
+
+function renderTable(){
+  tbody.innerHTML = '';
+  const days = getDaysInMonth(currentYear, currentMonth);
+  for(let i=1; i<=days; i++){
+    const dateKey = `${currentYear}-${currentMonth+1}-${i}`;
+    const row = document.createElement('tr');
+    row.innerHTML = `
+      <td>${i}/${currentMonth+1}/${currentYear}</td>
+      <td><input type="time" name="wakeUp" value="${data[dateKey]?.wakeUp || ''}"></td>
+      <td><input type="number" step="0.1" name="water" value="${data[dateKey]?.water || ''}"></td>
+      <td><input type="number" step="0.1" name="running" value="${data[dateKey]?.running || ''}"></td>
+      <td><input type="number" name="pullUps" value="${data[dateKey]?.pullUps || ''}"></td>
+      <td><input type="number" name="gym" value="${data[dateKey]?.gym || ''}"></td>
+      <td><input type="number" name="yoga" value="${data[dateKey]?.yoga || ''}"></td>
+      <td><input type="number" step="0.1" name="screenTime" value="${data[dateKey]?.screenTime || ''}"></td>
+      <td>
+        <select name="coldShower">
+          <option value="" ${!data[dateKey]?.coldShower ? 'selected' : ''}></option>
+          <option value="Yes" ${data[dateKey]?.coldShower === 'Yes' ? 'selected' : ''}>Yes</option>
+          <option value="No" ${data[dateKey]?.coldShower === 'No' ? 'selected' : ''}>No</option>
+        </select>
+      </td>
+      <td><textarea name="notes">${data[dateKey]?.notes || ''}</textarea></td>
+      <td><button class="save-btn" data-date="${dateKey}">💾</button></td>
+    `;
+    tbody.appendChild(row);
+  }
+  updateSummary();
+}
+
+function changeMonthYear(){
+  const m = parseInt(document.getElementById('monthSelect').value);
+  const y = parseInt(document.getElementById('yearSelect').value);
+  if(m>=1 && m<=12 && y>=2000 && y<=2100){
+    currentMonth = m - 1;
+    currentYear = y;
+    renderTable();
+  }
+}
+
+tbody.addEventListener('click', e => {
+  if(e.target.classList.contains('save-btn')){
+    const dateKey = e.target.getAttribute('data-date');
+    const row = e.target.closest('tr');
+    const inputs = row.querySelectorAll('input, select, textarea');
+    const obj = {};
+    inputs.forEach(input => { obj[input.name] = input.value; });
+    data[dateKey] = obj;
+    localStorage.setItem(LS_KEY, JSON.stringify(data));
+    updateSummary();
+    alert(`Saved: ${dateKey}`);
+  }
+});
+
+function updateSummary(){
+  let totalWater = 0, totalRunning = 0, totalPullUps = 0, totalScreen = 0, screenDays = 0;
+  for(const day in data){
+    const [y,m] = day.split('-').map(Number);
+    if(y === currentYear && m === currentMonth+1){
+      totalWater += parseFloat(data[day].water) || 0;
+      totalRunning += parseFloat(data[day].running) || 0;
+      totalPullUps += parseInt(data[day].pullUps) || 0;
+      if(data[day].screenTime){
+        totalScreen += parseFloat(data[day].screenTime) || 0;
+        screenDays++;
+      }
+    }
+  }
+  document.getElementById('totalWater').textContent = totalWater.toFixed(1);
+  document.getElementById('totalRunning').textContent = totalRunning.toFixed(1);
+  document.getElementById('totalPullUps').textContent = totalPullUps;
+  document.getElementById('avgScreen').textContent = screenDays ? (totalScreen / screenDays).toFixed(1) : 0;
+}
+
+renderTable();
+</script>
+</body>
+</html>
